@@ -1,5 +1,7 @@
+/* global process */
 import express from "express";
 import { addTarget, getAverages, getImageNames, getImageTargets } from "./targets.js";
+import { TelemetryClient } from "./telemetryClient.js";
 
 const app = express();
 const PORT = 3000;
@@ -49,3 +51,14 @@ app.get("/api/imageTargets/:id1/:id2", (req, res) => {
 app.listen(PORT, () => {
   console.log(`Backend running on http://localhost:${PORT}`);
 });
+
+
+const telemetryUrl = process.env.AEAC_CONNECTION_URL;
+const telemetryToken = process.env.AEAC_CONNECTION_TOKEN;
+
+if (telemetryUrl) {
+    const telemetry = new TelemetryClient(telemetryUrl, telemetryToken);
+    telemetry.connect();
+} else {
+    console.log("[telemetry] AEAC_CONNECTION_URL not set, telemetry client disabled");
+}
