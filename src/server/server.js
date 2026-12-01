@@ -1,3 +1,4 @@
+/* global process */
 import express from "express";
 import { addTarget, getAverages, getImageNames, getImageTargets } from "./targets.js";
 import { TelemetryClient } from "./telemetryClient.js";
