@@ -6,6 +6,7 @@ export class TelemetryClient {
         this.reconnectDelayMs = 2000;
         this.stopped = false;
         this.reconnectTimer = null;
+        this.sendQueue = [];
     }
     connectUrl() {
         const full = new URL(this.url);
@@ -19,9 +20,10 @@ export class TelemetryClient {
 
         this.socket.addEventListener("open", () => {
             console.log("[telemetry] connected");
+            this.flush();
         });
-        this.socket.addEventListener("message", () => {
-            console.log("[telemetry] message received");
+        this.socket.addEventListener("message", (event) => {
+            this.onMessage(event.data);
         });
         this.socket.addEventListener("close", () => {
             console.log("[telemetry] connection closed");
@@ -30,6 +32,26 @@ export class TelemetryClient {
         this.socket.addEventListener("error", () => {
             console.log("[telemetry] connection error");
         });
+        
+    }
+    onMessage(data) {
+        console.log(`[telemetry] message received (${data.length} characters)`);
+    }
+    
+    send(message) {
+        this.sendQueue.push(message);
+        this.flush();
+    }
+
+    flush() {
+        while (
+            this.sendQueue.length > 0 &&
+            this.socket &&
+            this.socket.readyState === WebSocket.OPEN
+        ) {
+            const message = this.sendQueue.shift();
+            this.socket.send(message);
+        }
     }
     
     scheduleReconnect() {
