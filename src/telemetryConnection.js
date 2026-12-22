@@ -12,6 +12,8 @@ import {MavLinkPacketParser, MavLinkPacketSplitter, ardupilotmega, common, minim
 
 // temp
 const DEFAULT_TELEMETRY_PORT = "COM3";
+const DEFAULT_TELEMETRY_BAUD_RATE = 57600;
+
 const messageSet = {
   ...minimal.REGISTRY,
   ...common.REGISTRY,
@@ -30,10 +32,10 @@ export function connectTelemetry(options, SerialPortClass) {
 
   let baudRate = options.baudRate;
   if (baudRate === undefined) {
-    if (process.env.TELEMETRY_BAUD_RATE === undefined) {
-      baudRate = 57600;
+    if (process.env.DEFAULT_TELEMETRY_BAUD_RATE === undefined) {
+      baudRate = DEFAULT_TELEMETRY_BAUD_RATE;
     } else {
-      baudRate = Number(process.env.TELEMETRY_BAUD_RATE);
+      baudRate = Number(process.env.DEFAULT_TELEMETRY_BAUD_RATE);
     }
   }
 
