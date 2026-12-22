@@ -1,33 +1,60 @@
-import { SerialPort } from "serialport";
-import {MavLinkPacketParser, MavLinkPacketSplitter, ardupilotmega, common, minimal,} from "node-mavlink";
+/**
+ * Telemetry Radio to connect to Fennec
+ * 
+ * Connects Emu's backend to the telemetry radio over a UART port and 
+ * prints the MAVLink messages it receives.
+ *
+ */
 
-const messageSet= {
+import { SerialPort } from "serialport";
+import process from "node:process";
+import {MavLinkPacketParser, MavLinkPacketSplitter, ardupilotmega, common, minimal, } from "node-mavlink";
+
+// temp
+const DEFAULT_TELEMETRY_PORT = "COM3";
+const messageSet = {
   ...minimal.REGISTRY,
   ...common.REGISTRY,
   ...ardupilotmega.REGISTRY,
 };
 
-export function connectTelemetry({
-  path = process.env.TELEMETRY_PORT,
-  baudRate =
-    process.env.TELEMETRY_BAUD_RATE === undefined
-      ? 57600
-      : Number(process.env.TELEMETRY_BAUD_RATE),
-} = {}, SerialPortClass = SerialPort) {
+export function connectTelemetry(options, SerialPortClass) {
+  if (options === undefined) options = {};
+
+  if (SerialPortClass === undefined) SerialPortClass = SerialPort;
+
+  let path = options.path;
+  if (path === undefined) {
+    path = DEFAULT_TELEMETRY_PORT;
+  }
+
+  let baudRate = options.baudRate;
+  if (baudRate === undefined) {
+    if (process.env.TELEMETRY_BAUD_RATE === undefined) {
+      baudRate = 57600;
+    } else {
+      baudRate = Number(process.env.TELEMETRY_BAUD_RATE);
+    }
+  }
+
+  // checking if the radio path is set
   if (!path) {
     console.log("Telemetry radio not configured.");
     return null;
   }
 
-  if (!Number.isInteger(baudRate) || baudRate <= 0) {
+  // checking if baud rate is valid
+  if (isNaN(baudRate) || baudRate <= 0) {
     throw new Error(`Invalid telemetry baud rate: ${baudRate}`);
   }
 
   const port = new SerialPortClass({ path, baudRate });
+
   const reader = port
     .pipe(new MavLinkPacketSplitter())
     .pipe(new MavLinkPacketParser());
 
+  // listeners for port events
   port.on("open", () => {
     console.log(`Telemetry radio connected on ${path} at ${baudRate} baud.`);
   });
@@ -39,33 +66,24 @@ export function connectTelemetry({
   });
 
   reader.on("data", (packet) => {
-    const messageClass = messageSet[packet.header.msgid];
+    const messageType = messageSet[packet.header.msgid];
 
-    if (!messageClass) {
-      console.log(
-        `[MAVLink] Unknown message id ${packet.header.msgid} ` +
-          `(system ${packet.header.sysid}, component ${packet.header.compid}):`,
-        packet.debug(),
-      );
+    if (!messageType) {
+      console.log("Unknown message id:", packet.header.msgid);
       return;
     }
 
     try {
-      const message = packet.protocol.data(packet.payload, messageClass);
-      console.log(
-        `[MAVLink] ${message.constructor.name} ` +
-          `(system ${packet.header.sysid}, component ${packet.header.compid}):`,
-        message,
-      );
+      const message = packet.protocol.data(packet.payload, messageType);
+      console.log("Received:", message.constructor.name, message);
     } catch (error) {
-      console.error(
-        `[MAVLink] Failed to decode message id ${packet.header.msgid}:`,
-        error,
-      );
+      // if the message could not be read, print an error
+      console.log("Could not read message id", packet.header.msgid, error);
     }
   });
+
   reader.on("error", (error) => {
-    console.error("Telemetry radio MAVLink stream error:", error);
+    console.log("Stream error:", error);
   });
 
   return { port, reader };
