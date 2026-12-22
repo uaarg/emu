@@ -1,5 +1,6 @@
 import express from "express";
 import { addTarget, getAverages, getImageNames, getImageTargets } from "./targets.js";
+import { connectTelemetry } from "../telemetryConnection.js";
 
 const app = express();
 const PORT = 3000;
@@ -45,6 +46,8 @@ app.get("/api/imageTargets/:id1/:id2", (req, res) => {
 
   res.json(targets);
 });
+
+connectTelemetry();
 
 app.listen(PORT, () => {
   console.log(`Backend running on http://localhost:${PORT}`);
